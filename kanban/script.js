@@ -1,3 +1,6 @@
+// Endpoint for fetching tasks
+const API_URL = 'https://jsonplaceholder.typicode.com/todos?userId=3';
+
 console.log('script.js connected');
 
 // Remove static placeholder card
@@ -7,8 +10,8 @@ if (staticCard) {
 }
 
 // Array of tasks for the Kanban board
-const tasks = [
-	{ title: 'Prepare API specification', status: 'To Do' },
+let tasks = [
+	{ title: 'Prepare ls --ignore={"README.md","setup.bash"}API specification', status: 'To Do' },
 	{ title: 'Create database', status: 'To Do' },
 	{ title: 'Semantic board markup', status: 'In Progress' },
 	{ title: 'Initialize Git repository', status: 'Done' },
@@ -24,6 +27,11 @@ const doneList = document.querySelector('#done-list');
 const taskForm = document.querySelector('#task-form');
 const titleInput = document.querySelector('#task-title');
 const columnSelect = document.querySelector('#task-column');
+
+// UI feedback and control elements
+const loadingIndicator = document.querySelector('#loading-indicator');
+const errorMessage = document.querySelector('#error-message');
+const reloadBtn = document.querySelector('#reload-btn');
 
 // Arrow function to check if a task has 'Done' status
 const isDone = task => task.status === 'Done';
@@ -174,3 +182,54 @@ displayClassifiedTasks(tasks);
 // Verify isDone arrow function
 console.log(`Checking isDone for "${tasks[0].title}":`, isDone(tasks[0]));
 console.log(`Checking isDone for "${tasks[3].title}":`, isDone(tasks[3]));
+
+// Fetch tasks from JSONPlaceholder API
+async function loadTasks() {
+	if (loadingIndicator) loadingIndicator.classList.remove('hidden');
+	if (reloadBtn) reloadBtn.disabled = true;
+	if (errorMessage) {
+		errorMessage.classList.add('hidden');
+		errorMessage.textContent = '';
+	}
+
+	try {
+		const response = await fetch(API_URL);
+		if (!response.ok) {
+			throw new Error(`HTTP error! status: ${response.status}`);
+		}
+		const data = await response.json();
+
+		const mappedTasks = data.map(item => ({
+			title: item.title,
+			status: item.completed ? 'Done' : 'To Do'
+		}));
+
+		tasks = mappedTasks;
+
+		todoList.innerHTML = '';
+		inProgressList.innerHTML = '';
+		doneList.innerHTML = '';
+		renderTasks(tasks);
+		updateDoneCount();
+	} catch (error) {
+		if (errorMessage) {
+			errorMessage.textContent = 'Дошку тимчасово не вдалося завантажити';
+			errorMessage.classList.remove('hidden');
+		}
+		todoList.innerHTML = '';
+		inProgressList.innerHTML = '';
+		doneList.innerHTML = '';
+		console.error(error);
+	} finally {
+		if (loadingIndicator) loadingIndicator.classList.add('hidden');
+		if (reloadBtn) reloadBtn.disabled = false;
+	}
+}
+
+// Reload button event listener
+if (reloadBtn) {
+	reloadBtn.addEventListener('click', loadTasks);
+}
+
+// Initial fetch from API
+loadTasks();

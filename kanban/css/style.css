@@ -1,3 +1,58 @@
+.hidden {
+	display: none;
+}
+
+#loading-indicator,
+#error-message {
+	max-width: 1100px;
+	margin: 16px 16px 0;
+	padding: 12px 16px;
+	border-radius: 6px;
+	font-size: 0.9375rem;
+}
+
+#loading-indicator {
+	background-color: #e0f2fe;
+	color: #0369a1;
+	border: 1px solid #bae6fd;
+}
+
+#error-message {
+	background-color: #fee2e2;
+	color: #b91c1c;
+	border: 1px solid #fecaca;
+}
+
+#reload-btn {
+	font-family: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	padding: 8px 16px;
+	background-color: #2563eb;
+	color: #ffffff;
+	border: none;
+	border-radius: 6px;
+	cursor: pointer;
+	transition: background-color 0.15s ease;
+}
+
+#reload-btn:hover {
+	background-color: #1d4ed8;
+}
+
+#reload-btn:disabled {
+	background-color: #94a3b8;
+	cursor: not-allowed;
+}
+
+@media (min-width: 1140px) {
+	#loading-indicator,
+	#error-message {
+		margin-left: auto;
+		margin-right: auto;
+	}
+}
+
 *, *::before, *::after {
 	box-sizing: border-box;
 }
