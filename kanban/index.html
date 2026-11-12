@@ -10,77 +10,101 @@
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 		<link rel="stylesheet" href="css/style.css">
+		<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
 		<script src="script.js" defer></script>
 	</head>
 
 	<body>
+		<div id="app">
+			<header>
+				<h1>Kanban</h1>
+				<button id="reload-btn" @click="loadTasks" :disabled="isLoading">Reload Board</button>
+			</header>
 
-		<header>
-			<h1>Kanban</h1>
-			<button id="reload-btn">Reload Board</button>
-		</header>
+			<div id="loading-indicator" v-if="isLoading">Loading tasks...</div>
+			<div id="error-message" v-if="errorMessage">{{ errorMessage }}</div>
 
-		<div id="loading-indicator">Loading tasks...</div>
-		<div id="error-message" class="hidden"></div>
+			<main>
 
-		<main>
+				<section id="new-task">
+					<h2>New task</h2>
+					<form id="task-form" @submit.prevent="addTask">
+						<div class="form-group">
+							<label for="task-title">Card name:</label>
+							<input type="text" id="task-title" name="task-title" v-model="newTaskTitle" required pattern=".{3,}" placeholder="Enter task title...">
+						</div>
+						<div class="form-group">
+							<label for="task-column">Column:</label>
+							<select id="task-column" name="task-column" v-model="newTaskColumn">
+								<option value="To Do">To Do</option>
+								<option value="In Progress">In Progress</option>
+								<option value="Done">Done</option>
+							</select>
+						</div>
+						<button type="submit">Add task</button>
+					</form>
+				</section>
 
-			<section id="new-task">
-				<h2>New task</h2>
-				<form id="task-form">
-					<div class="form-group">
-						<label for="task-title">Card name:</label>
-						<input type="text" id="task-title" name="task-title" required pattern=".{3,}" placeholder="Enter task title...">
+				<!-- Column 1 -->
+				<section id="todo" class="column">
+					<h2>To-Do</h2>
+					<div id="todo-list">
+						<task-card
+							v-for="task in todoTasks"
+							:key="task.id"
+							:id="task.id"
+							:title="task.title"
+							:column="task.column"
+							@move-next="moveNext"
+						></task-card>
 					</div>
-					<div class="form-group">
-						<label for="task-column">Column:</label>
-						<select id="task-column" name="task-column">
-							<option value="To Do">To Do</option>
-							<option value="In Progress">In Progress</option>
-							<option value="Done">Done</option>
-						</select>
+				</section>
+
+				<!-- Column 2 -->
+				<section id="in-progress" class="column">
+					<h2>In progress</h2>
+					<div id="inprogress-list">
+						<task-card
+							v-for="task in inProgressTasks"
+							:key="task.id"
+							:id="task.id"
+							:title="task.title"
+							:column="task.column"
+							@move-next="moveNext"
+						></task-card>
 					</div>
-					<button type="submit">Add task</button>
-				</form>
-			</section>
+				</section>
 
-			<!-- Column 1 -->
-			<section id="todo" class="column">
-				<h2>To-Do</h2>
-				<div id="todo-list">
-					<article class="card">
-						<h3>Prepare API specification</h3>
-						<p>Describe endpoints for retrieving the list of columns and cards.</p>
-					</article>
-				</div>
-			</section>
+				<!-- Column 3 -->
+				<section id="done" class="column">
+					<h2>Done</h2>
+					<div id="done-list">
+						<task-card
+							v-for="task in doneTasks"
+							:key="task.id"
+							:id="task.id"
+							:title="task.title"
+							:column="task.column"
+							@move-next="moveNext"
+						></task-card>
+					</div>
+				</section>
+			</main>
 
-			<!-- Column 2 -->
-			<section id="in-progress" class="column">
-				<h2>In progress</h2>
-				<div id="inprogress-list"></div>
-			</section>
+			<aside id="stats" aria-label="Project statistics">
+				<h2>Board statistics</h2>
+				<ul>
+					<li>Total tasks: <strong>{{ tasks.length }}</strong></li>
+					<li>In progress: <strong>{{ inProgressTasks.length }}</strong></li>
+					<li>Completed: <strong>{{ doneTasks.length }}</strong></li>
+				</ul>
+				<p id="done-count">Completed tasks: {{ doneCount }}</p>
+				<p><small>Tip: move cards to the right as they progress.</small></p>
+			</aside>
 
-			<!-- Column 3 -->
-			<section id="done" class="column">
-				<h2>Done</h2>
-				<div id="done-list"></div>
-			</section>
-		</main>
-
-		<aside id="stats" aria-label="Project statistics">
-			<h2>Board statistics</h2>
-			<ul>
-				<li>Total tasks: <strong>5</strong></li>
-				<li>In progress: <strong>1</strong></li>
-				<li>Completed: <strong>2</strong></li>
-			</ul>
-			<p id="done-count">Completed tasks: 0</p>
-			<p><small>Tip: move cards to the right as they progress.</small></p>
-		</aside>
-
-		<footer>
-			<p>&copy; 2026 Kanban Board. Web development learning project.</p>
-		</footer>
+			<footer>
+				<p>&copy; 2026 Kanban Board. Web development learning project.</p>
+			</footer>
+		</div>
 	</body>
 </html>

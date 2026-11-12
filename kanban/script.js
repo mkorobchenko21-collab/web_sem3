@@ -1,51 +1,136 @@
-// Endpoint for fetching tasks
+// Framework: Vue 3 chosen for its lightweight CDN integration and intuitive template-based reactivity without build tools.
+
 const API_URL = 'https://jsonplaceholder.typicode.com/todos?userId=3';
 
-console.log('script.js connected');
+// TaskCard component receiving data via props and emitting events to parent
+const TaskCard = {
+	name: 'TaskCard',
+	props: {
+		id: {
+			type: [Number, String],
+			required: true
+		},
+		title: {
+			type: String,
+			required: true
+		},
+		column: {
+			type: String,
+			required: true
+		}
+	},
+	emits: ['move-next'],
+	template: `
+		<article
+			class="card"
+			:class="{ done: column === 'Done' }"
+			:data-status="column"
+			@click="$emit('move-next', id)"
+		>
+			<h3>{{ title }}</h3>
+		</article>
+	`
+};
 
-// Remove static placeholder card
-const staticCard = document.querySelector('.card');
-if (staticCard) {
-	staticCard.remove();
-}
+// Root Vue application with reactive state management
+const app = Vue.createApp({
+	data() {
+		return {
+			// Reactive task collection
+			tasks: [
+				{ id: 1, title: 'Prepare API specification', column: 'To Do' },
+				{ id: 2, title: 'Create database', column: 'To Do' },
+				{ id: 3, title: 'Semantic board markup', column: 'In Progress' },
+				{ id: 4, title: 'Initialize Git repository', column: 'Done' },
+				{ id: 5, title: 'Configure editor and extensions', column: 'Done' }
+			],
+			newTaskTitle: '',
+			newTaskColumn: 'To Do',
+			isLoading: false,
+			errorMessage: ''
+		};
+	},
+	computed: {
+		todoTasks() {
+			return this.tasks.filter(task => task.column === 'To Do');
+		},
+		inProgressTasks() {
+			return this.tasks.filter(task => task.column === 'In Progress');
+		},
+		doneTasks() {
+			return this.tasks.filter(task => task.column === 'Done');
+		},
+		doneCount() {
+			return this.doneTasks.length;
+		}
+	},
+	methods: {
+		// Move task to the next column in sequence
+		moveNext(id) {
+			const task = this.tasks.find(t => t.id === id);
+			if (!task) return;
 
-// Array of tasks for the Kanban board
-let tasks = [
-	{ title: 'Prepare ls --ignore={"README.md","setup.bash"}API specification', status: 'To Do' },
-	{ title: 'Create database', status: 'To Do' },
-	{ title: 'Semantic board markup', status: 'In Progress' },
-	{ title: 'Initialize Git repository', status: 'Done' },
-	{ title: 'Configure editor and extensions', status: 'Done' }
-];
+			if (task.column === 'To Do') {
+				task.column = 'In Progress';
+			} else if (task.column === 'In Progress') {
+				task.column = 'Done';
+			} else if (task.column === 'Done') {
+				task.column = 'To Do';
+			}
+		},
 
-// Column containers
-const todoList = document.querySelector('#todo-list');
-const inProgressList = document.querySelector('#inprogress-list');
-const doneList = document.querySelector('#done-list');
+		// Add new task to reactive state
+		addTask() {
+			const title = this.newTaskTitle.trim();
+			if (title.length < 3) return;
 
-// Form and input elements
-const taskForm = document.querySelector('#task-form');
-const titleInput = document.querySelector('#task-title');
-const columnSelect = document.querySelector('#task-column');
+			this.tasks.push({
+				id: Date.now(),
+				title,
+				column: this.newTaskColumn
+			});
 
-// UI feedback and control elements
-const loadingIndicator = document.querySelector('#loading-indicator');
-const errorMessage = document.querySelector('#error-message');
-const reloadBtn = document.querySelector('#reload-btn');
+			this.newTaskTitle = '';
+			this.newTaskColumn = 'To Do';
+		},
 
-// Arrow function to check if a task has 'Done' status
-const isDone = task => task.status === 'Done';
+		// Fetch tasks from JSONPlaceholder API into reactive state
+		async loadTasks() {
+			this.isLoading = true;
+			this.errorMessage = '';
 
-// Update summary element with completed tasks count
-const doneCountElement = document.querySelector('#done-count');
-function updateDoneCount() {
-	if (doneCountElement) {
-		const doneCount = tasks.filter(isDone).length;
-		doneCountElement.textContent = `Completed tasks: ${doneCount}`;
+			try {
+				const response = await fetch(API_URL);
+				if (!response.ok) {
+					throw new Error(`HTTP error! status: ${response.status}`);
+				}
+				const data = await response.json();
+
+				this.tasks = data.map(item => ({
+					id: item.id,
+					title: item.title,
+					column: item.completed ? 'Done' : 'To Do'
+				}));
+			} catch (error) {
+				this.errorMessage = 'Дошку тимчасово не вдалося завантажити';
+				this.tasks = [];
+				console.error(error);
+			} finally {
+				this.isLoading = false;
+			}
+		}
+	},
+	mounted() {
+		this.loadTasks();
 	}
-}
+});
 
-// Render task cards into column containers
+// Register component and mount Vue application
+app.component('task-card', TaskCard);
+app.mount('#app');
+
+// Legacy imperative DOM render function from Lab 7 replaced by Vue declarative component rendering
+/*
 function renderTasks(taskList) {
 	todoList.innerHTML = '';
 	inProgressList.innerHTML = '';
@@ -74,162 +159,4 @@ function renderTasks(taskList) {
 		}
 	});
 }
-
-// Initial render of tasks and statistics
-renderTasks(tasks);
-updateDoneCount();
-
-// Handle form submission to add a new task
-function handleFormSubmit(event) {
-	event.preventDefault();
-
-	const title = titleInput.value.trim();
-	const status = columnSelect.value;
-
-	tasks.push({ title, status });
-
-	todoList.innerHTML = '';
-	inProgressList.innerHTML = '';
-	doneList.innerHTML = '';
-	renderTasks(tasks);
-	updateDoneCount();
-
-	taskForm.reset();
-}
-
-// Form submission event listener
-if (taskForm) {
-	taskForm.addEventListener('submit', handleFormSubmit);
-}
-
-// Client-side validation for task title input
-if (titleInput) {
-	titleInput.addEventListener('input', () => {
-		if (titleInput.value.trim().length < 3) {
-			titleInput.setCustomValidity('Title must be at least 3 characters long');
-		} else {
-			titleInput.setCustomValidity('');
-		}
-	});
-}
-
-// Handle card click to cycle task status through columns
-function handleCardClick(event) {
-	const card = event.target.closest('.card');
-	if (!card) return;
-
-	const index = Number(card.dataset.index);
-	if (!Number.isNaN(index) && tasks[index]) {
-		if (tasks[index].status === 'To Do') {
-			tasks[index].status = 'In Progress';
-		} else if (tasks[index].status === 'In Progress') {
-			tasks[index].status = 'Done';
-		} else if (tasks[index].status === 'Done') {
-			tasks[index].status = 'To Do';
-		}
-
-		todoList.innerHTML = '';
-		inProgressList.innerHTML = '';
-		doneList.innerHTML = '';
-		renderTasks(tasks);
-		updateDoneCount();
-	}
-}
-
-// Delegate card click events across column containers
-if (todoList) todoList.addEventListener('click', handleCardClick);
-if (inProgressList) inProgressList.addEventListener('click', handleCardClick);
-if (doneList) doneList.addEventListener('click', handleCardClick);
-
-// Function to count the number of tasks in each status
-function countTasksByStatus(taskList) {
-	let todoCount = 0;
-	let inProgressCount = 0;
-	let doneCount = 0;
-
-	for (const task of taskList) {
-		if (task.status === 'To Do') {
-			todoCount++;
-		} else if (task.status === 'In Progress') {
-			inProgressCount++;
-		} else if (task.status === 'Done') {
-			doneCount++;
-		}
-	}
-
-	console.log('Task count by status:');
-	console.log(`To Do: ${todoCount}`);
-	console.log(`In Progress: ${inProgressCount}`);
-	console.log(`Done: ${doneCount}`);
-}
-
-// Function to classify tasks and mark tasks with 'Done' status
-function displayClassifiedTasks(taskList) {
-	console.log('Task classification:');
-	for (const task of taskList) {
-		if (isDone(task)) {
-			console.log(`[Done] ${task.title} - completed`);
-		} else {
-			console.log(`[${task.status}] ${task.title} - in progress`);
-		}
-	}
-}
-
-// Demonstrate data processing in console
-countTasksByStatus(tasks);
-displayClassifiedTasks(tasks);
-
-// Verify isDone arrow function
-console.log(`Checking isDone for "${tasks[0].title}":`, isDone(tasks[0]));
-console.log(`Checking isDone for "${tasks[3].title}":`, isDone(tasks[3]));
-
-// Fetch tasks from JSONPlaceholder API
-async function loadTasks() {
-	if (loadingIndicator) loadingIndicator.classList.remove('hidden');
-	if (reloadBtn) reloadBtn.disabled = true;
-	if (errorMessage) {
-		errorMessage.classList.add('hidden');
-		errorMessage.textContent = '';
-	}
-
-	try {
-		const response = await fetch(API_URL);
-		if (!response.ok) {
-			throw new Error(`HTTP error! status: ${response.status}`);
-		}
-		const data = await response.json();
-
-		const mappedTasks = data.map(item => ({
-			title: item.title,
-			status: item.completed ? 'Done' : 'To Do'
-		}));
-
-		tasks = mappedTasks;
-
-		todoList.innerHTML = '';
-		inProgressList.innerHTML = '';
-		doneList.innerHTML = '';
-		renderTasks(tasks);
-		updateDoneCount();
-	} catch (error) {
-		if (errorMessage) {
-			errorMessage.textContent = 'Дошку тимчасово не вдалося завантажити';
-			errorMessage.classList.remove('hidden');
-		}
-		todoList.innerHTML = '';
-		inProgressList.innerHTML = '';
-		doneList.innerHTML = '';
-		console.error(error);
-	} finally {
-		if (loadingIndicator) loadingIndicator.classList.add('hidden');
-		if (reloadBtn) reloadBtn.disabled = false;
-	}
-}
-
-// Reload button event listener
-if (reloadBtn) {
-	reloadBtn.addEventListener('click', loadTasks);
-}
-
-// Initial fetch from API
-loadTasks();
+*/
