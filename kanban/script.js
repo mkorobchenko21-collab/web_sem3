@@ -112,7 +112,7 @@ const app = Vue.createApp({
 					column: item.completed ? 'Done' : 'To Do'
 				}));
 			} catch (error) {
-				this.errorMessage = 'Дошку тимчасово не вдалося завантажити';
+				this.errorMessage = 'The board could not be loaded. Please try again.';
 				this.tasks = [];
 				console.error(error);
 			} finally {
