@@ -2,6 +2,137 @@
 
 const API_URL = 'https://jsonplaceholder.typicode.com/todos?userId=3';
 
+const DB_NAME = 'KanbanDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'cards';
+const LOCAL_STORAGE_KEY = 'kanbanCards';
+const MIGRATION_KEY = 'kanbanMigrated';
+
+const INITIAL_TASKS = [
+	{ id: 1, title: 'Prepare API specification', column: 'todo' },
+	{ id: 2, title: 'Create database', column: 'todo' },
+	{ id: 3, title: 'Semantic board markup', column: 'doing' },
+	{ id: 4, title: 'Initialize Git repository', column: 'done' },
+	{ id: 5, title: 'Configure editor and extensions', column: 'done' }
+];
+
+// Save cards to localStorage as JSON.
+function saveToLocalStorage(cards) {
+	try {
+		localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cards));
+	} catch (error) {
+		console.error('Could not save cards to localStorage:', error);
+	}
+}
+
+// Read cards from localStorage and recover from corrupted JSON.
+function loadFromLocalStorage() {
+	try {
+		const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		return Array.isArray(parsed) ? parsed : [];
+	} catch (error) {
+		console.error('Could not read cards from localStorage:', error);
+		return [];
+	}
+}
+
+// Open the IndexedDB database and create the cards store when needed.
+function openDB() {
+	return new Promise((resolve, reject) => {
+		const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+		request.onupgradeneeded = (event) => {
+			const db = event.target.result;
+			if (!db.objectStoreNames.contains(STORE_NAME)) {
+				db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+			}
+		};
+
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Create or update a card in IndexedDB.
+async function putCard(card) {
+	const db = await openDB();
+
+	return new Promise((resolve, reject) => {
+		const tx = db.transaction(STORE_NAME, 'readwrite');
+		tx.objectStore(STORE_NAME).put(card);
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+	});
+}
+
+// Read all cards from IndexedDB.
+async function getAllCards() {
+	const db = await openDB();
+
+	return new Promise((resolve, reject) => {
+		const tx = db.transaction(STORE_NAME, 'readonly');
+		const request = tx.objectStore(STORE_NAME).getAll();
+		request.onsuccess = () => resolve(request.result);
+		request.onerror = () => reject(request.error);
+	});
+}
+
+// Delete a card from IndexedDB by id.
+async function deleteCard(id) {
+	const db = await openDB();
+
+	return new Promise((resolve, reject) => {
+		const tx = db.transaction(STORE_NAME, 'readwrite');
+		tx.objectStore(STORE_NAME).delete(id);
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+	});
+}
+
+// Replace the whole store, used when seeding the board from the API.
+async function replaceAllCards(cards) {
+	const db = await openDB();
+
+	return new Promise((resolve, reject) => {
+		const tx = db.transaction(STORE_NAME, 'readwrite');
+		const store = tx.objectStore(STORE_NAME);
+		store.clear();
+		cards.forEach(card => store.put(card));
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+	});
+}
+
+// Convert legacy column labels to the variant 11 values.
+function normalizeColumn(column) {
+	const value = String(column).toLowerCase();
+	if (value === 'in progress' || value === 'doing') return 'doing';
+	if (value === 'done') return 'done';
+	return 'todo';
+}
+
+// Move localStorage cards into IndexedDB once.
+async function migrateLocalStorage() {
+	try {
+		if (localStorage.getItem(MIGRATION_KEY) === 'true') return;
+
+		const legacyCards = loadFromLocalStorage();
+		const existingCards = await getAllCards();
+
+		if (existingCards.length === 0 && legacyCards.length > 0) {
+			for (const card of legacyCards) {
+				await putCard({ ...card, column: normalizeColumn(card.column) });
+			}
+		}
+
+		localStorage.setItem(MIGRATION_KEY, 'true');
+	} catch (error) {
+		console.error('Could not migrate localStorage data:', error);
+	}
+}
+
 // TaskCard component receiving data via props and emitting events to parent
 const TaskCard = {
 	name: 'TaskCard',
@@ -19,14 +150,20 @@ const TaskCard = {
 			required: true
 		}
 	},
-	emits: ['move-next'],
+	emits: ['move-next', 'delete'],
 	template: `
 		<article
 			class="card"
-			:class="{ done: column === 'Done' }"
+			:class="{ done: column === 'done' }"
 			:data-status="column"
 			@click="$emit('move-next', id)"
 		>
+			<button
+				class="card-delete"
+				type="button"
+				aria-label="Delete task"
+				@click.stop="$emit('delete', id)"
+			>&times;</button>
 			<h3>{{ title }}</h3>
 		</article>
 	`
@@ -36,87 +173,132 @@ const TaskCard = {
 const app = Vue.createApp({
 	data() {
 		return {
-			// Reactive task collection
-			tasks: [
-				{ id: 1, title: 'Prepare API specification', column: 'To Do' },
-				{ id: 2, title: 'Create database', column: 'To Do' },
-				{ id: 3, title: 'Semantic board markup', column: 'In Progress' },
-				{ id: 4, title: 'Initialize Git repository', column: 'Done' },
-				{ id: 5, title: 'Configure editor and extensions', column: 'Done' }
-			],
+			// Reactive task collection loaded from IndexedDB
+			tasks: [],
 			newTaskTitle: '',
-			newTaskColumn: 'To Do',
-			isLoading: false,
+			newTaskColumn: 'todo',
+			isLoading: true,
 			errorMessage: ''
 		};
 	},
 	computed: {
 		todoTasks() {
-			return this.tasks.filter(task => task.column === 'To Do');
+			return this.tasks.filter(task => task.column === 'todo');
 		},
 		inProgressTasks() {
-			return this.tasks.filter(task => task.column === 'In Progress');
+			return this.tasks.filter(task => task.column === 'doing');
 		},
 		doneTasks() {
-			return this.tasks.filter(task => task.column === 'Done');
+			return this.tasks.filter(task => task.column === 'done');
 		},
 		doneCount() {
 			return this.doneTasks.length;
 		}
 	},
 	methods: {
-		// Move task to the next column in sequence
-		moveNext(id) {
-			const task = this.tasks.find(t => t.id === id);
-			if (!task) return;
-
-			if (task.column === 'To Do') {
-				task.column = 'In Progress';
-			} else if (task.column === 'In Progress') {
-				task.column = 'Done';
-			} else if (task.column === 'Done') {
-				task.column = 'To Do';
-			}
-		},
-
-		// Add new task to reactive state
-		addTask() {
-			const title = this.newTaskTitle.trim();
-			if (title.length < 3) return;
-
-			this.tasks.push({
-				id: Date.now(),
-				title,
-				column: this.newTaskColumn
-			});
-
-			this.newTaskTitle = '';
-			this.newTaskColumn = 'To Do';
-		},
-
-		// Fetch tasks from JSONPlaceholder API into reactive state
+		// Load the board from IndexedDB, migrating legacy data when needed.
 		async loadTasks() {
 			this.isLoading = true;
 			this.errorMessage = '';
 
+			try {
+				await migrateLocalStorage();
+				let cards = await getAllCards();
+
+				if (cards.length === 0) {
+					cards = await this.seedCards();
+				}
+
+				this.tasks = cards;
+				saveToLocalStorage(cards);
+			} catch (error) {
+				this.errorMessage = 'The board could not be loaded. Please try again.';
+				console.error(error);
+			} finally {
+				this.isLoading = false;
+			}
+		},
+
+		// Seed the store from the API on the first run.
+		async seedCards() {
 			try {
 				const response = await fetch(API_URL);
 				if (!response.ok) {
 					throw new Error(`HTTP error! status: ${response.status}`);
 				}
 				const data = await response.json();
-
-				this.tasks = data.map(item => ({
+				const cards = data.map(item => ({
 					id: item.id,
 					title: item.title,
-					column: item.completed ? 'Done' : 'To Do'
+					column: item.completed ? 'done' : 'todo'
 				}));
+
+				await replaceAllCards(cards);
+				return cards;
 			} catch (error) {
-				this.errorMessage = 'The board could not be loaded. Please try again.';
-				this.tasks = [];
+				console.error('Could not load remote tasks, using sample cards:', error);
+				this.errorMessage = 'Remote tasks are unavailable. Sample cards loaded.';
+				await replaceAllCards(INITIAL_TASKS);
+				return INITIAL_TASKS;
+			}
+		},
+
+		// Re-read the store so the UI always reflects persisted data.
+		async refreshTasks() {
+			this.tasks = await getAllCards();
+			saveToLocalStorage(this.tasks);
+		},
+
+		// Move task to the next column in sequence and persist the change.
+		async moveNext(id) {
+			const task = this.tasks.find(t => t.id === id);
+			if (!task) return;
+
+			const nextColumn = task.column === 'todo'
+				? 'doing'
+				: task.column === 'doing'
+					? 'done'
+					: 'todo';
+
+			try {
+				await putCard({ ...task, column: nextColumn });
+				await this.refreshTasks();
+			} catch (error) {
+				this.errorMessage = 'Could not move the task. Please try again.';
 				console.error(error);
-			} finally {
-				this.isLoading = false;
+			}
+		},
+
+		// Add new task to IndexedDB and reactive state.
+		async addTask() {
+			const title = this.newTaskTitle.trim();
+			if (title.length < 3) return;
+
+			const card = {
+				id: Date.now(),
+				title,
+				column: this.newTaskColumn
+			};
+
+			try {
+				await putCard(card);
+				await this.refreshTasks();
+				this.newTaskTitle = '';
+				this.newTaskColumn = 'todo';
+			} catch (error) {
+				this.errorMessage = 'Could not add the task. Please try again.';
+				console.error(error);
+			}
+		},
+
+		// Delete a task from IndexedDB and reactive state.
+		async deleteTask(id) {
+			try {
+				await deleteCard(id);
+				await this.refreshTasks();
+			} catch (error) {
+				this.errorMessage = 'Could not delete the task. Please try again.';
+				console.error(error);
 			}
 		}
 	},

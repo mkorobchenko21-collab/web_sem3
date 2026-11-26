@@ -36,9 +36,9 @@
 						<div class="form-group">
 							<label for="task-column">Column:</label>
 							<select id="task-column" name="task-column" v-model="newTaskColumn">
-								<option value="To Do">To Do</option>
-								<option value="In Progress">In Progress</option>
-								<option value="Done">Done</option>
+								<option value="todo">To Do</option>
+								<option value="doing">In Progress</option>
+								<option value="done">Done</option>
 							</select>
 						</div>
 						<button type="submit">Add task</button>
@@ -56,6 +56,7 @@
 							:title="task.title"
 							:column="task.column"
 							@move-next="moveNext"
+							@delete="deleteTask"
 						></task-card>
 					</div>
 				</section>
@@ -71,6 +72,7 @@
 							:title="task.title"
 							:column="task.column"
 							@move-next="moveNext"
+							@delete="deleteTask"
 						></task-card>
 					</div>
 				</section>
@@ -86,6 +88,7 @@
 							:title="task.title"
 							:column="task.column"
 							@move-next="moveNext"
+							@delete="deleteTask"
 						></task-card>
 					</div>
 				</section>
