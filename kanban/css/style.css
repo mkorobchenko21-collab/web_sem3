@@ -211,13 +211,26 @@ section h2 {
 
 #todo,
 #in-progress,
-#done,
-#todo-list,
-#inprogress-list,
-#done-list {
+#done {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
+}
+
+.task-list {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.column {
+	transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Highlight the column that receives a moved card. */
+.column--target {
+	background-color: #e0f2fe;
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
 }
 
 article,
@@ -239,6 +252,18 @@ article:hover,
 .card {
 	position: relative;
 	padding-right: 30px;
+}
+
+/* Vue TransitionGroup animates cards entering and leaving a column. */
+.task-list .card-enter-active,
+.task-list .card-leave-active {
+	transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.task-list .card-enter-from,
+.task-list .card-leave-to {
+	opacity: 0;
+	transform: translateY(12px) scale(0.98);
 }
 
 .card-delete {
@@ -361,5 +386,20 @@ footer {
 	aside {
 		margin: 0 auto 24px;
 		padding: 24px;
+	}
+}
+
+/* Respect the user's reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+	.task-list .card-enter-active,
+	.task-list .card-leave-active,
+	.column {
+		transition: none;
+	}
+
+	.task-list .card-enter-from,
+	.task-list .card-leave-to {
+		opacity: 1;
+		transform: none;
 	}
 }

@@ -178,7 +178,9 @@ const app = Vue.createApp({
 			newTaskTitle: '',
 			newTaskColumn: 'todo',
 			isLoading: true,
-			errorMessage: ''
+			errorMessage: '',
+			highlightedColumn: '',
+			highlightTimeout: null
 		};
 	},
 	computed: {
@@ -249,6 +251,15 @@ const app = Vue.createApp({
 			saveToLocalStorage(this.tasks);
 		},
 
+		// Briefly highlight the destination after a card changes columns.
+		highlightTargetColumn(column) {
+			this.highlightedColumn = column;
+			clearTimeout(this.highlightTimeout);
+			this.highlightTimeout = setTimeout(() => {
+				this.highlightedColumn = '';
+			}, 700);
+		},
+
 		// Move task to the next column in sequence and persist the change.
 		async moveNext(id) {
 			const task = this.tasks.find(t => t.id === id);
@@ -262,6 +273,7 @@ const app = Vue.createApp({
 
 			try {
 				await putCard({ ...task, column: nextColumn });
+				this.highlightTargetColumn(nextColumn);
 				await this.refreshTasks();
 			} catch (error) {
 				this.errorMessage = 'Could not move the task. Please try again.';
@@ -301,6 +313,9 @@ const app = Vue.createApp({
 				console.error(error);
 			}
 		}
+	},
+	beforeUnmount() {
+		clearTimeout(this.highlightTimeout);
 	},
 	mounted() {
 		this.loadTasks();

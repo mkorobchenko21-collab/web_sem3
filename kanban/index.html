@@ -46,9 +46,9 @@
 				</section>
 
 				<!-- Column 1 -->
-				<section id="todo" class="column">
+				<section id="todo" class="column" :class="{ 'column--target': highlightedColumn === 'todo' }">
 					<h2>To-Do</h2>
-					<div id="todo-list">
+					<transition-group name="card" tag="div" id="todo-list" class="task-list">
 						<task-card
 							v-for="task in todoTasks"
 							:key="task.id"
@@ -58,13 +58,13 @@
 							@move-next="moveNext"
 							@delete="deleteTask"
 						></task-card>
-					</div>
+					</transition-group>
 				</section>
 
 				<!-- Column 2 -->
-				<section id="in-progress" class="column">
+				<section id="in-progress" class="column" :class="{ 'column--target': highlightedColumn === 'doing' }">
 					<h2>In progress</h2>
-					<div id="inprogress-list">
+					<transition-group name="card" tag="div" id="inprogress-list" class="task-list">
 						<task-card
 							v-for="task in inProgressTasks"
 							:key="task.id"
@@ -74,13 +74,13 @@
 							@move-next="moveNext"
 							@delete="deleteTask"
 						></task-card>
-					</div>
+					</transition-group>
 				</section>
 
 				<!-- Column 3 -->
-				<section id="done" class="column">
+				<section id="done" class="column" :class="{ 'column--target': highlightedColumn === 'done' }">
 					<h2>Done</h2>
-					<div id="done-list">
+					<transition-group name="card" tag="div" id="done-list" class="task-list">
 						<task-card
 							v-for="task in doneTasks"
 							:key="task.id"
@@ -90,7 +90,7 @@
 							@move-next="moveNext"
 							@delete="deleteTask"
 						></task-card>
-					</div>
+					</transition-group>
 				</section>
 			</main>
 
