@@ -151,12 +151,18 @@ const TaskCard = {
 		}
 	},
 	emits: ['move-next', 'delete'],
+	methods: {
+		handleCardClick(event) {
+			if (event.target.closest('a[data-link]')) return;
+			this.$emit('move-next', this.id);
+		}
+	},
 	template: `
 		<article
 			class="card"
 			:class="{ done: column === 'done' }"
 			:data-status="column"
-			@click="$emit('move-next', id)"
+			@click="handleCardClick"
 		>
 			<button
 				class="card-delete"
@@ -165,16 +171,50 @@ const TaskCard = {
 				@click.stop="$emit('delete', id)"
 			>&times;</button>
 			<h3>{{ title }}</h3>
+			<a :href="'#/card/' + id" data-link>Details</a>
 		</article>
 	`
 };
 
 // Root Vue application with reactive state management
+// Hash route patterns share the board's reactive task data and views.
+const routes = [
+	{ path: '/', view: 'board' },
+	{ path: '/column/:column', view: 'column' },
+	{ path: '/card/:id', view: 'card' }
+];
+
+function matchRoute(path) {
+	const pathParts = path.split('/').filter(Boolean);
+
+	for (const route of routes) {
+		const routeParts = route.path.split('/').filter(Boolean);
+		if (routeParts.length !== pathParts.length) continue;
+
+		const params = {};
+		const isMatch = routeParts.every((part, index) => {
+			if (part.startsWith(':')) {
+				params[part.slice(1)] = decodeURIComponent(pathParts[index]);
+				return true;
+			}
+			return part === pathParts[index];
+		});
+
+		if (isMatch) return { view: route.view, params };
+	}
+
+	return null;
+}
+
 const app = Vue.createApp({
 	data() {
 		return {
 			// Reactive task collection loaded from IndexedDB
 			tasks: [],
+			pageView: 'board',
+			selectedColumn: '',
+			selectedTaskId: '',
+			columnLabels: { todo: 'To Do', doing: 'In Progress', done: 'Done' },
 			newTaskTitle: '',
 			newTaskColumn: 'todo',
 			isLoading: true,
@@ -184,6 +224,12 @@ const app = Vue.createApp({
 		};
 	},
 	computed: {
+		selectedColumnTasks() {
+			return this.tasks.filter(task => task.column === this.selectedColumn);
+		},
+		selectedTask() {
+			return this.tasks.find(task => String(task.id) === this.selectedTaskId);
+		},
 		todoTasks() {
 			return this.tasks.filter(task => task.column === 'todo');
 		},
@@ -197,7 +243,29 @@ const app = Vue.createApp({
 			return this.doneTasks.length;
 		}
 	},
+	created() {
+		this.renderRoute();
+		window.addEventListener('hashchange', this.renderRoute);
+		document.addEventListener('click', this.handleDataLink);
+	},
+	beforeUnmount() {
+		clearTimeout(this.highlightTimeout);
+		window.removeEventListener('hashchange', this.renderRoute);
+		document.removeEventListener('click', this.handleDataLink);
+	},
 	methods: {
+		handleDataLink(event) {
+			if (!(event.target instanceof Element)) return;
+			const link = event.target.closest('a[data-link]');
+			if (!link) return;
+			event.preventDefault();
+			if (window.location.hash === link.getAttribute('href')) {
+				this.renderRoute();
+			} else {
+				window.location.hash = link.getAttribute('href');
+			}
+		},
+
 		// Load the board from IndexedDB, migrating legacy data when needed.
 		async loadTasks() {
 			this.isLoading = true;
@@ -308,14 +376,33 @@ const app = Vue.createApp({
 			try {
 				await deleteCard(id);
 				await this.refreshTasks();
+				if (this.pageView === 'card' && this.selectedTaskId === String(id)) {
+					window.location.hash = '#/';
+				}
 			} catch (error) {
 				this.errorMessage = 'Could not delete the task. Please try again.';
 				console.error(error);
 			}
+		},
+
+		// Render the hash route using the same reactive task collection.
+		renderRoute() {
+			const path = window.location.hash.slice(1) || '/';
+			const match = matchRoute(path);
+			if (!match) {
+				this.pageView = 'not-found';
+				return;
+			}
+
+			if (match.view === 'column' && !Object.hasOwn(this.columnLabels, match.params.column)) {
+				this.pageView = 'not-found';
+				return;
+			}
+
+			this.pageView = match.view;
+			this.selectedColumn = match.params.column || '';
+			this.selectedTaskId = match.params.id || '';
 		}
-	},
-	beforeUnmount() {
-		clearTimeout(this.highlightTimeout);
 	},
 	mounted() {
 		this.loadTasks();
