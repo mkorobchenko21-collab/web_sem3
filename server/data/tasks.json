@@ -1,0 +1,9 @@
+[
+	{ "id": 1, "title": "Prepare API specification", "column": "todo" },
+	{ "id": 2, "title": "Create database", "column": "todo" },
+	{ "id": 3, "title": "Semantic board markup", "column": "doing" },
+	{ "id": 4, "title": "Initialize Git repository", "column": "done" },
+	{ "id": 5, "title": "Configure editor and extensions", "column": "done" },
+	{ "id": 6, "title": "Add local Express server", "column": "doing" },
+	{ "id": 7, "title": "Switch client fetch to local API", "column": "todo" }
+]

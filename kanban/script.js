@@ -1,6 +1,7 @@
 // Framework: Vue 3 chosen for its lightweight CDN integration and intuitive template-based reactivity without build tools.
 
-const API_URL = 'https://jsonplaceholder.typicode.com/todos?userId=3';
+// Local tasks API endpoint
+const API_URL = '/api/tasks';
 
 const DB_NAME = 'KanbanDB';
 const DB_VERSION = 1;
@@ -289,7 +290,7 @@ const app = Vue.createApp({
 			}
 		},
 
-		// Seed the store from the API on the first run.
+		// Seed the store from the local API on the first run.
 		async seedCards() {
 			try {
 				const response = await fetch(API_URL);
@@ -300,14 +301,14 @@ const app = Vue.createApp({
 				const cards = data.map(item => ({
 					id: item.id,
 					title: item.title,
-					column: item.completed ? 'done' : 'todo'
+					column: normalizeColumn(item.column ?? (item.completed ? 'done' : 'todo'))
 				}));
 
 				await replaceAllCards(cards);
 				return cards;
 			} catch (error) {
-				console.error('Could not load remote tasks, using sample cards:', error);
-				this.errorMessage = 'Remote tasks are unavailable. Sample cards loaded.';
+				console.error('Could not load tasks from the local API, using sample cards:', error);
+				this.errorMessage = 'Local tasks are unavailable. Sample cards loaded.';
 				await replaceAllCards(INITIAL_TASKS);
 				return INITIAL_TASKS;
 			}
