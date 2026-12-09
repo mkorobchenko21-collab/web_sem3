@@ -17,16 +17,8 @@ const INITIAL_TASKS = [
 	{ id: 5, title: 'Configure editor and extensions', column: 'done' }
 ];
 
-// Save cards to localStorage as JSON.
-function saveToLocalStorage(cards) {
-	try {
-		localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(cards));
-	} catch (error) {
-		console.error('Could not save cards to localStorage:', error);
-	}
-}
-
-// Read cards from localStorage and recover from corrupted JSON.
+// Read legacy cards from localStorage and recover from corrupted JSON.
+// This is only used for the one-time migration into IndexedDB.
 function loadFromLocalStorage() {
 	try {
 		const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -114,10 +106,15 @@ function normalizeColumn(column) {
 	return 'todo';
 }
 
-// Move localStorage cards into IndexedDB once.
+// Move localStorage cards into IndexedDB once, then remove the legacy copy.
+// Keeping task titles only in IndexedDB avoids a second plaintext copy that
+// any script on the page could read and that would never expire.
 async function migrateLocalStorage() {
 	try {
-		if (localStorage.getItem(MIGRATION_KEY) === 'true') return;
+		if (localStorage.getItem(MIGRATION_KEY) === 'true') {
+			localStorage.removeItem(LOCAL_STORAGE_KEY);
+			return;
+		}
 
 		const legacyCards = loadFromLocalStorage();
 		const existingCards = await getAllCards();
@@ -128,6 +125,7 @@ async function migrateLocalStorage() {
 			}
 		}
 
+		localStorage.removeItem(LOCAL_STORAGE_KEY);
 		localStorage.setItem(MIGRATION_KEY, 'true');
 	} catch (error) {
 		console.error('Could not migrate localStorage data:', error);
@@ -281,7 +279,6 @@ const app = Vue.createApp({
 				}
 
 				this.tasks = cards;
-				saveToLocalStorage(cards);
 			} catch (error) {
 				this.errorMessage = 'The board could not be loaded. Please try again.';
 				console.error(error);
@@ -317,7 +314,6 @@ const app = Vue.createApp({
 		// Re-read the store so the UI always reflects persisted data.
 		async refreshTasks() {
 			this.tasks = await getAllCards();
-			saveToLocalStorage(this.tasks);
 		},
 
 		// Briefly highlight the destination after a card changes columns.
