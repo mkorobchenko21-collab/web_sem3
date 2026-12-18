@@ -169,7 +169,7 @@ const TaskCard = {
 				aria-label="Delete task"
 				@click.stop="$emit('delete', id)"
 			>&times;</button>
-			<h3>{{ title }}</h3>
+			<h3 v-html="title"></h3>
 			<a :href="'#/card/' + id" data-link>Details</a>
 		</article>
 	`
