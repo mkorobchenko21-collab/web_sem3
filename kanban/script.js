@@ -325,7 +325,7 @@ const app = Vue.createApp({
 			}, 700);
 		},
 
-		// Move task to the next column in sequence and persist the change.
+		// Move task to the next column, persist locally, and sync via PATCH with offline fallback.
 		async moveNext(id) {
 			const task = this.tasks.find(t => t.id === id);
 			if (!task) return;
@@ -336,6 +336,8 @@ const app = Vue.createApp({
 					? 'done'
 					: 'todo';
 
+			this.errorMessage = '';
+
 			try {
 				await putCard({ ...task, column: nextColumn });
 				this.highlightTargetColumn(nextColumn);
@@ -343,6 +345,22 @@ const app = Vue.createApp({
 			} catch (error) {
 				this.errorMessage = 'Could not move the task. Please try again.';
 				console.error(error);
+				return;
+			}
+
+			try {
+				const response = await fetch(`${API_URL}/${encodeURIComponent(id)}`, {
+					method: 'PATCH',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ column: nextColumn })
+				});
+
+				if (!response.ok && response.status !== 404) {
+					throw new Error(`HTTP error! status: ${response.status}`);
+				}
+			} catch (error) {
+				console.error('Could not sync card move with the local API:', error);
+				this.errorMessage = 'Server is unavailable. Card move saved locally.';
 			}
 		},
 

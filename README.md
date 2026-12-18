@@ -21,7 +21,7 @@ cd ..
 node server/server.js
 ```
 
-Open `http://localhost:3000`. Use HTTP rather than `file://`, because the client fetches `/api/tasks` on the first run. The API also exposes `GET /api/tasks/:id` and `PATCH /api/tasks/:id`.
+Open `http://localhost:3000`. Use HTTP rather than `file://`, because the client fetches `/api/tasks` on the first run. The API also exposes `GET /api/tasks/:id` and `PATCH /api/tasks/:id`, which persists task updates to `server/data/tasks.json`. Moving a card updates IndexedDB and sends a `PATCH` request to sync with the server, falling back to local IndexedDB persistence if the server is unavailable.
 
 ## Security audit
 
@@ -39,8 +39,8 @@ Earlier versions wrote the full card array to `localStorage` under `kanbanCards`
 
 Task titles and column values remain stored as plaintext in IndexedDB, which is unavoidable for a client-only board and is readable by same-origin scripts. Real passwords, authentication tokens, and personal data should not be entered on the board.
 
-### Secrets and HTTPS
+### Secrets, supply chain, and HTTPS
 
-The code contains no private keys, passwords, or long-lived tokens. External URLs are limited to the public Vue CDN and Google Fonts; the API path is local.
+The code contains no private keys, passwords, or long-lived tokens. External URLs are limited to the pinned Vue `3.5.48` bundle on unpkg (loaded with a SHA-384 Subresource Integrity hash and `crossorigin="anonymous"`) and Google Fonts; the API path is local. The Express server also sends `X-Content-Type-Options: nosniff` and a `Content-Security-Policy` header on every response.
 
 Development on `http://localhost` is acceptable because browsers treat localhost as a secure context. The final deployment needs HTTPS, which requires a Node host such as Render, Railway, or Fly.io so that the same Express server serves both the app and `/api/tasks`. Static hosts such as GitHub Pages, Netlify, or Vercel cannot run the API; there the board would fall back to the bundled sample cards and show the local tasks unavailable message.
